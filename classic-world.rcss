@@ -1,0 +1,116 @@
+#classic_gems_anchor {
+    display: none;
+    position: absolute;
+    top: 306dp;
+    right: 8dp;
+    width: 84dp;
+    z-index: 2;
+}
+
+.classic-hide-stock #classic_gems_anchor {
+    display: block;
+}
+
+.classic-hide-stock #top_panel,
+.classic-hide-stock #events_panel,
+.classic-hide-stock #ftueButtonPanel,
+.classic-hide-stock #FTUEButton,
+.classic-hide-stock #photoButton,
+.classic-hide-stock #right_menu_panel #STORE,
+.ftue-hide #classic_gems_anchor,
+.full-hide #classic_gems_anchor,
+.petbattle-hide #classic_gems_anchor,
+.hide #classic_gems_anchor {
+    display: none;
+}
+
+.classic-hide-stock.classic-world-console #right_menu_panel #CHAT .notification_circle {
+    display: none;
+}
+
+#classic_gems_anchor .classic-gems {
+    position: relative;
+    display: block;
+    min-height: 38dp;
+    padding: 0dp;
+    margin: 0dp;
+    background-color: transparent;
+    box-shadow: none;
+    sound-on-click: true;
+    transition: transform 0.10s ease-out;
+}
+
+#classic_gems_anchor .classic-gems #classic_gems_count,
+#classic_gems_anchor .classic-gems #classic_gems_exact {
+    position: absolute;
+    right: 32dp;
+    width: 150dp;
+    top: 4dp;
+    margin: 0dp;
+    font-size: 22dp;
+    text-align: right;
+    white-space: nowrap;
+    line-height: 30dp;
+    color: white;
+    font-effect: shadow(2dp 2dp black);
+}
+
+#classic_gems_anchor #classic_gems_exact,
+#top_panel #classic_stock_gems_exact,
+.classic-exact-gems #classic_gems_count,
+.classic-exact-gems #classic_stock_gems_count {
+    display: none;
+}
+
+.classic-exact-gems #classic_gems_anchor #classic_gems_exact {
+    display: block;
+}
+
+.classic-exact-gems #top_panel #classic_stock_gems_exact {
+    display: inline;
+}
+
+#classic_gems_anchor .classic-gems #classic_gem_icon {
+    position: absolute;
+    top: 7dp;
+    right: 1dp;
+    margin: 0dp;
+    width: 24dp;
+    height: 24dp;
+    decorator: image(interface/cash_icon_overlay.rttex);
+}
+
+#classic_gems_anchor .classic-gems:active {
+    transform: scale(0.92);
+}
+
+#classic_gems_anchor .classic-gems:active * {
+    image-color: #aaa;
+    color: #aaa;
+}
+
+#classic_gems_anchor #classic_gems.classic-dialog {
+    display: none;
+}
+
+#classic_screenshot_name,
+.classic-private-name #player_name,
+#classic_frame_time {
+    display: none;
+}
+
+.classic-private-name #classic_screenshot_name {
+    display: inline;
+    color: white;
+}
+
+.classic-frame-diagnostics #classic_frame_time {
+    display: block;
+    position: absolute;
+    left: 10dp;
+    bottom: 118dp;
+    color: white;
+    font-size: 17dp;
+    font-effect: shadow(2dp 2dp black);
+    pointer-events: none;
+}

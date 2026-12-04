@@ -1,0 +1,33 @@
+name: Publish signed downloads
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/release-assets/${{ github.ref_name }}
+          persist-credentials: false
+      - name: Verify and publish release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          {
+            cat RELEASE_NOTES.md
+            printf '\n### SHA-256\n\n```text\n'
+            cat SHA256SUMS.txt
+            printf '```\n'
+          } > release.md
+          gh release create "$RELEASE_TAG" --verify-tag --title "GrowSlop ${RELEASE_TAG#v}" \
+            --notes-file release.md GrowSlop-*.apk libclassic562.so
