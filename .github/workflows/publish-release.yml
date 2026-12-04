@@ -29,5 +29,10 @@ jobs:
             cat SHA256SUMS.txt
             printf '```\n'
           } > release.md
-          gh release create "$RELEASE_TAG" --verify-tag --title "GrowSlop ${RELEASE_TAG#v}" \
-            --notes-file release.md GrowSlop-*.apk libclassic562.so
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" --clobber GrowSlop-*.apk
+            gh release edit "$RELEASE_TAG" --notes-file release.md
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --title "GrowSlop ${RELEASE_TAG#v}" \
+              --notes-file release.md GrowSlop-*.apk libclassic562.so
+          fi

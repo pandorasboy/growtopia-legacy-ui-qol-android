@@ -1,11 +1,11 @@
 package org.gtmodloader.sloppatcher.classic562;
 
+import com.reandroid.arsc.chunk.xml.AndroidManifestBlock;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Enumeration;
 import java.util.List;
-import java.util.Set;
 import java.util.zip.*;
 
 final class StandaloneApk {
@@ -16,7 +16,7 @@ final class StandaloneApk {
             "ff2ed6a5d31fa6311e40fe9830ead8497ffbfd3fb57aa862057a35bce41da93e";
 
     private static void validateBase(ZipFile archive) throws IOException {
-        if (archive.getEntry(BASE_DEX) == null || archive.getEntry("classes.dex") == null ||
+        if (archive.getEntry(BASE_DEX) == null ||
                 archive.getEntry("AndroidManifest.xml") == null ||
                 archive.getEntry("assets/GameData/UI/WorldUI/WorldUI.rml") == null) {
             throw new IOException("Expected the Growtopia 5.62 base APK.");
@@ -35,18 +35,25 @@ final class StandaloneApk {
     }
 
     static void prepare(File input, File output, byte[] mod) throws Exception {
-        prepare(List.of(input), List.of(output), mod, false,
-                new CustomizeApk("", null));
+        prepare(List.of(input), List.of(output), mod, false);
     }
 
-    static void prepare(List<File> sources, List<File> outputs, byte[] mod, boolean allowUpdate,
-                        CustomizeApk customization) throws Exception {
+    static void prepare(List<File> sources, List<File> outputs, byte[] mod, boolean allowUpdate) throws Exception {
         if (sources.isEmpty() || sources.size() != outputs.size()) throw new IOException("Incomplete APK set.");
         int arm64 = -1;
         int oldMod = -1;
         for (int i = 0; i < sources.size(); i++) {
             try (var archive = new ZipFile(sources.get(i))) {
                 if (i == 0) validateBase(archive);
+                var manifestEntry = archive.getEntry("AndroidManifest.xml");
+                if (manifestEntry == null) throw new IOException("APK manifest is missing.");
+                var manifest = new AndroidManifestBlock();
+                try (var input = archive.getInputStream(manifestEntry)) {
+                    manifest.readBytes(input);
+                }
+                if (!"com.rtsoft.growtopia".equals(manifest.getPackageName())) {
+                    throw new IOException("Expected the original Growtopia package ID in every APK.");
+                }
                 if (archive.getEntry(GAME) != null) {
                     if (arm64 != -1) throw new IOException("Multiple APKs contain the ARM64 game library.");
                     projectHash(archive.getInputStream(archive.getEntry(GAME)), GAME_SHA);
@@ -60,11 +67,7 @@ final class StandaloneApk {
         }
         if (arm64 < 0) throw new IOException("The Growtopia 5.62 ARM64 game library was not found.");
         if (oldMod != -1 && oldMod != arm64) throw new IOException("The installed HUD library is in an unexpected APK.");
-        final int iconId, roundIconId;
         try (var base = new ZipFile(sources.get(0))) {
-            var manifest = CustomizeApk.readManifest(base);
-            iconId = manifest.getIconResourceId();
-            roundIconId = manifest.getRoundIconResourceId();
             if (oldMod != -1) {
                 try (var dex = base.getInputStream(base.getEntry(BASE_DEX))) {
                     if (!LoadLibraryDex.hasLibrary(readBytes(dex, 32 * 1024 * 1024), "classic562")) {
@@ -73,26 +76,14 @@ final class StandaloneApk {
                 }
             }
         }
-        boolean iconApplied = false;
         for (int i = 0; i < sources.size(); i++) {
             try (var archive = new ZipFile(sources.get(i))) {
-                var manifest = CustomizeApk.readManifest(archive);
-                if (!CustomizeApk.ORIGINAL.equals(manifest.getPackageName())) {
-                    throw new IOException("Expected the original Growtopia package ID in every APK.");
-                }
-                var iconPaths = customization.iconPaths(archive, iconId, roundIconId);
-                iconApplied |= !iconPaths.isEmpty();
-                writeApk(archive, outputs.get(i), i == 0 && oldMod == -1, i == arm64 ? mod : null,
-                        customization.manifest(manifest, i == 0), iconPaths, customization.icon);
+                writeApk(archive, outputs.get(i), i == 0 && oldMod == -1, i == arm64 ? mod : null);
             }
-        }
-        if (customization.icon != null && !iconApplied) {
-            throw new IOException("Could not find the 5.62 launcher icon in the APK set.");
         }
     }
 
-    private static void writeApk(ZipFile archive, File output, boolean addLoader, byte[] mod,
-                                 byte[] manifest, Set<String> iconPaths, byte[] icon) throws IOException {
+    private static void writeApk(ZipFile archive, File output, boolean addLoader, byte[] mod) throws IOException {
         try (var bytes = new OffsetStream(new BufferedOutputStream(new FileOutputStream(output)));
              var result = new ZipOutputStream(bytes)) {
             Enumeration<? extends ZipEntry> entries = archive.entries();
@@ -102,11 +93,7 @@ final class StandaloneApk {
                 if (name.matches("(?i)META-INF/(MANIFEST\\.MF|[^/]+\\.(SF|RSA|DSA|EC))") ||
                         name.equals("stamp-cert-sha256") || name.equals(MOD)) continue;
                 try (var data = archive.getInputStream(source)) {
-                    if (manifest != null && name.equals(CustomizeApk.MANIFEST)) {
-                        writeReplacement(result, bytes, name, manifest, source.getMethod());
-                    } else if (iconPaths.contains(name)) {
-                        writeReplacement(result, bytes, name, icon, source.getMethod());
-                    } else if (addLoader && name.equals(BASE_DEX)) {
+                    if (addLoader && name.equals(BASE_DEX)) {
                         writeReplacement(result, bytes, name,
                                 LoadLibraryDex.addLibrary(readBytes(data, 32 * 1024 * 1024), "classic562"),
                                 source.getMethod());

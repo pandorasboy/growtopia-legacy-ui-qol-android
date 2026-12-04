@@ -8,16 +8,11 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.graphics.Bitmap;
-import android.graphics.ImageDecoder;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.os.Build;
 import android.os.Bundle;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -34,16 +29,13 @@ import java.util.Collections;
 import java.util.List;
 
 public final class ClassicPatcherActivity extends Activity {
-    static final String GAME_PACKAGE = CustomizeApk.ORIGINAL;
+    static final String GAME_PACKAGE = "com.rtsoft.growtopia";
     private static final String KEY_ALIAS = "growtopia-classic-562";
-    private static final String STAGE_PREFS = "classic-install", STAGE_FILES = "staged-original-apks";
-    private static final int SELECT_APK = 1, SELECT_MOD = 2, SAVE = 3, SELECT_ICON = 4;
+    private static final String STAGE_PREFS = "classic-install", STAGE_FILES = "staged-restored-apks";
+    private static final int SELECT_APK = 1, SELECT_MOD = 2, SAVE = 3;
     private Uri apk;
     private List<File> signedApks = List.of();
-    private Uri mod, icon;
-    private EditText outputName;
-    private Button iconButton, resetIcon;
-    private boolean customizationOpen;
+    private Uri mod;
     private TextView status, source;
     private Button prepare, save, install, advanced;
     private LinearLayout fileOptions;
@@ -56,8 +48,6 @@ public final class ClassicPatcherActivity extends Activity {
             apk = saved.getParcelable("apk");
             mod = saved.getParcelable("mod");
             fileOptionsOpen = saved.getBoolean("fileOptionsOpen");
-            customizationOpen = saved.getBoolean("customizationOpen");
-            icon = saved.getParcelable("icon");
         }
         signedApks = saved == null || saved.getString(STAGE_FILES) == null
                 ? stagedFiles(this, getSharedPreferences(STAGE_PREFS, MODE_PRIVATE).getString(STAGE_FILES, ""))
@@ -80,30 +70,11 @@ public final class ClassicPatcherActivity extends Activity {
                 : "Patch ready. Tap Install patched APK.");
         layout.addView(status);
         addButton(layout, "Select .so", () -> pick(SELECT_MOD));
-        addButton(layout, "Name and icon", () -> {
-            customizationOpen = !customizationOpen;
-            refresh();
-        });
-        outputName = new EditText(this);
-        outputName.setSingleLine(true);
-        outputName.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(40)});
-        outputName.setText(saved == null ? "" : saved.getString("outputName", ""));
-        layout.addView(outputName);
-        iconButton = addButton(layout, "Choose game icon", () -> pick(SELECT_ICON));
-        resetIcon = addButton(layout, "Use original game icon", () -> {
-            icon = null;
-            clearPreparedApk();
-            show("Original game icon selected.");
-        });
-        prepare = addButton(layout, "Patch and install", () -> {
-            String name = outputName.getText().toString().trim();
-            Uri selectedIcon = icon;
-            runWork(() -> {
-                if (apk == null && !allowInstaller()) return;
-                prepareApk(name, selectedIcon);
-                if (apk == null) installApk();
-            });
-        });
+        prepare = addButton(layout, "Patch and install", () -> runWork(() -> {
+            if (apk == null && !allowInstaller()) return;
+            prepareApk();
+            if (apk == null) installApk();
+        }));
         install = addButton(layout, "Install patched APK", () -> runWork(this::installApk));
         advanced = addButton(layout, "APK file options", () -> {
             fileOptionsOpen = !fileOptionsOpen;
@@ -126,16 +97,6 @@ public final class ClassicPatcherActivity extends Activity {
             startActivityForResult(intent, SAVE);
         });
         setContentView(scroll);
-        outputName.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
-                if (!signedApks.isEmpty()) {
-                    clearPreparedApk();
-                    show("App name changed. Patch again to apply it.");
-                }
-            }
-            @Override public void afterTextChanged(Editable value) {}
-        });
         refresh();
     }
 
@@ -145,9 +106,6 @@ public final class ClassicPatcherActivity extends Activity {
         state.putParcelable("mod", mod);
         state.putBoolean("fileOptionsOpen", fileOptionsOpen);
         state.putString(STAGE_FILES, stagedNames(signedApks));
-        state.putBoolean("customizationOpen", customizationOpen);
-        state.putString("outputName", outputName.getText().toString());
-        state.putParcelable("icon", icon);
     }
 
     @Override protected void onResume() {
@@ -196,7 +154,7 @@ public final class ClassicPatcherActivity extends Activity {
     }
 
     private void pick(int request) {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(request == SELECT_ICON ? "image/*" : "*/*");
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(intent, request);
     }
@@ -215,11 +173,6 @@ public final class ClassicPatcherActivity extends Activity {
             rememberReadAccess(data);
             clearPreparedApk();
             show("Library selected.");
-        } else if (request == SELECT_ICON) {
-            icon = data.getData();
-            rememberReadAccess(data);
-            clearPreparedApk();
-            show("Custom icon selected.");
         } else if (request == SAVE) {
             runWork(() -> exportApk(data.getData()));
         }
@@ -254,13 +207,6 @@ public final class ClassicPatcherActivity extends Activity {
                 sourceReady = true;
             }
         }
-        outputName.setHint("Growtopia");
-        int details = customizationOpen ? android.view.View.VISIBLE : android.view.View.GONE;
-        outputName.setVisibility(details);
-        iconButton.setVisibility(details);
-        iconButton.setText(icon == null ? "Choose game icon" : "Change custom game icon");
-        resetIcon.setVisibility(customizationOpen && icon != null ? android.view.View.VISIBLE : android.view.View.GONE);
-        outputName.setEnabled(!busy);
         prepare.setText(apk == null ? "Patch and install" : "Patch APK");
         prepare.setEnabled(!busy && mod != null && sourceReady);
         advanced.setText(fileOptionsOpen ? "Hide APK file options" : "APK file options");
@@ -315,32 +261,7 @@ public final class ClassicPatcherActivity extends Activity {
                 List.of((X509Certificate) keys.getCertificate(KEY_ALIAS))).build();
     }
 
-    private byte[] readIcon(Uri uri) throws IOException {
-        if (uri == null) return null;
-        var source = ImageDecoder.createSource(getContentResolver(), uri);
-        Bitmap decoded = ImageDecoder.decodeBitmap(source, (decoder, info, ignored) -> {
-            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-            int width = info.getSize().getWidth(), height = info.getSize().getHeight();
-            double ratio = Math.min(1d, 512d / Math.max(width, height));
-            decoder.setTargetSize(Math.max(1, (int) Math.round(width * ratio)),
-                    Math.max(1, (int) Math.round(height * ratio)));
-        });
-        try {
-            int side = Math.min(decoded.getWidth(), decoded.getHeight());
-            Bitmap square = Bitmap.createBitmap(decoded, (decoded.getWidth() - side) / 2,
-                    (decoded.getHeight() - side) / 2, side, side);
-            try (var out = new ByteArrayOutputStream()) {
-                if (!square.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("Could not encode the selected icon.");
-                return out.toByteArray();
-            } finally {
-                if (square != decoded) square.recycle();
-            }
-        } finally {
-            decoded.recycle();
-        }
-    }
-
-    private void prepareApk(String name, Uri selectedIcon) throws Exception {
+    private void prepareApk() throws Exception {
         clearPreparedApk();
         show("Reading the HUD library…");
         byte[] library;
@@ -375,8 +296,7 @@ public final class ClassicPatcherActivity extends Activity {
                 outputs.add(File.createTempFile("classic-", ".apk", getCacheDir()));
             }
             show("Adding the 5.62 HUD library…");
-            var customization = new CustomizeApk(name, readIcon(selectedIcon));
-            StandaloneApk.prepare(sources, unsigned, library, apk == null, customization);
+            StandaloneApk.prepare(sources, unsigned, library, apk == null);
             show("Signing the patched installation…");
             var signing = List.of(signer());
             for (int i = 0; i < outputs.size(); i++) {
@@ -404,12 +324,8 @@ public final class ClassicPatcherActivity extends Activity {
     }
 
     private PackageInfo readInstalledGame() {
-        return packageInfo(GAME_PACKAGE);
-    }
-
-    private PackageInfo packageInfo(String name) {
         try {
-            return getPackageManager().getPackageInfo(name, 0);
+            return getPackageManager().getPackageInfo(GAME_PACKAGE, 0);
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
@@ -460,7 +376,8 @@ public final class ClassicPatcherActivity extends Activity {
     private void installApk() throws Exception {
         if (!allowInstaller()) return;
         if (hasDifferentInstalledSigner()) {
-            show("Patch ready. Uninstall the installed Growtopia app, then return here and tap Install patched APK. Uninstalling can erase its local data.");
+            show("Patch ready. Android requires a first-time replacement because the installed signature differs. "
+                    + "Uninstall Growtopia only if you are ready to remove its local data, then return here and tap Install patched APK.");
             return;
         }
         PackageInstaller manager = getPackageManager().getPackageInstaller();
