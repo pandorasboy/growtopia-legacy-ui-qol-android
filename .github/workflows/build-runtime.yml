@@ -78,7 +78,10 @@ jobs:
           cd build
           sha256sum GrowSlop-Runtime-v1.0.zip > GrowSlop-Runtime-v1.0.sha256
           sha256sum --check GrowSlop-Runtime-v1.0.sha256
-          cd ..
+          cd input
+          sha256sum libclassic562.so > ../libclassic562.so.sha256
+          sha256sum --check ../libclassic562.so.sha256
+          cd ../..
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -87,6 +90,8 @@ jobs:
           path: |
             build/GrowSlop-Runtime-v1.0.zip
             build/GrowSlop-Runtime-v1.0.sha256
+            build/input/libclassic562.so
+            build/libclassic562.so.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -100,9 +105,15 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "GrowSlop Runtime 1.0" \
-              --notes "Separate Magisk/Zygisk runtime release. This is not the standard GrowSlop Patcher v1.0 release. The module bundles the ARM64 HUD library from the public v1.0 release and leaves the original Growtopia APK unchanged. See the repository README for Virtual Master and physical rooted-device instructions."
+              --notes "Separate Magisk/Zygisk runtime release. Includes the complete module ZIP, its checksum, and the standalone libclassic562.so with its checksum. The standalone library is the same ARM64 binary as the public patcher v1.0 release. The module leaves the original Growtopia APK unchanged. See the repository README for Virtual Master and physical rooted-device instructions."
           fi
+          gh release edit "$RUNTIME_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "GrowSlop Runtime 1.0" \
+            --notes "Separate Magisk/Zygisk runtime release. Includes the complete module ZIP, its checksum, and the standalone libclassic562.so with its checksum. The standalone library is the same ARM64 binary as the public patcher v1.0 release. The module leaves the original Growtopia APK unchanged. See the repository README for Virtual Master and physical rooted-device instructions."
           gh release upload "$RUNTIME_TAG" \
             build/GrowSlop-Runtime-v1.0.zip \
             build/GrowSlop-Runtime-v1.0.sha256 \
+            build/input/libclassic562.so \
+            build/libclassic562.so.sha256 \
             --repo "$GITHUB_REPOSITORY" --clobber
