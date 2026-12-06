@@ -1,0 +1,108 @@
+name: Build GrowSlop Runtime
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-runtime.yml"
+      - "runtime/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out public repository
+        uses: actions/checkout@v4
+
+      - name: Install Android NDK r27c
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+
+      - name: Download the HUD library from the public GrowSlop v1.0 release
+        run: |
+          mkdir -p build/input
+          curl -fL --retry 3 \
+            https://github.com/pandorasboy/growtopia-legacy-ui-qol-android/releases/download/v1.0/libclassic562.so \
+            -o build/input/libclassic562.so
+          echo "d83385de236b8c89ec337b64f0ebbf4185657d75e1452e8cf7add0e684ca45e5  build/input/libclassic562.so" | sha256sum --check -
+          readelf -h build/input/libclassic562.so | grep -q 'AArch64'
+
+      - name: Compile the Zygisk API v3 loader for ARM64
+        run: |
+          mkdir -p build/module/zygisk
+          NDK="$ANDROID_HOME/ndk/27.2.12479018"
+          CLANG="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang++"
+          "$CLANG" \
+            -std=c++17 \
+            -O2 \
+            -fPIC \
+            -shared \
+            -fno-exceptions \
+            -fno-rtti \
+            -fvisibility=hidden \
+            -fvisibility-inlines-hidden \
+            -Wl,--no-undefined \
+            -static-libstdc++ \
+            -Iruntime/zygisk \
+            runtime/zygisk/loader.cpp \
+            -o build/module/zygisk/arm64-v8a.so \
+            -llog -ldl -pthread
+          readelf -h build/module/zygisk/arm64-v8a.so | grep -q 'AArch64'
+          ! readelf -d build/module/zygisk/arm64-v8a.so | grep -q 'libc++_shared.so'
+          readelf -Ws build/module/zygisk/arm64-v8a.so | grep -q 'zygisk_module_entry'
+
+      - name: Assemble and verify Magisk module
+        run: |
+          cp runtime/module.prop build/module/module.prop
+          cp runtime/README.md build/module/README.md
+          cp build/input/libclassic562.so build/module/libclassic562.so
+          chmod 0644 build/module/module.prop build/module/README.md build/module/libclassic562.so
+          chmod 0755 build/module/zygisk/arm64-v8a.so
+          mkdir -p build/module/META-INF/com/google/android
+          cp runtime/customize.sh build/module/customize.sh
+          cp runtime/META-INF/com/google/android/update-binary build/module/META-INF/com/google/android/update-binary
+          cp runtime/META-INF/com/google/android/updater-script build/module/META-INF/com/google/android/updater-script
+          chmod 0755 build/module/META-INF/com/google/android/update-binary
+          cd build/module
+          zip -0 -X -r "../GrowSlop-Runtime-v1.0.zip" module.prop customize.sh README.md libclassic562.so zygisk META-INF
+          cd ../..
+          unzip -t build/GrowSlop-Runtime-v1.0.zip
+          cd build
+          sha256sum GrowSlop-Runtime-v1.0.zip > GrowSlop-Runtime-v1.0.sha256
+          sha256sum --check GrowSlop-Runtime-v1.0.sha256
+          cd ..
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrowSlop-Runtime-v1.0
+          path: |
+            build/GrowSlop-Runtime-v1.0.zip
+            build/GrowSlop-Runtime-v1.0.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create or update the separate runtime release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME_TAG: runtime-v1.0
+        run: |
+          if ! gh release view "$RUNTIME_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RUNTIME_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "GrowSlop Runtime 1.0" \
+              --notes "Separate Magisk/Zygisk runtime release. This is not the standard GrowSlop Patcher v1.0 release. The module bundles the ARM64 HUD library from the public v1.0 release and leaves the original Growtopia APK unchanged. See the repository README for Virtual Master and physical rooted-device instructions."
+          fi
+          gh release upload "$RUNTIME_TAG" \
+            build/GrowSlop-Runtime-v1.0.zip \
+            build/GrowSlop-Runtime-v1.0.sha256 \
+            --repo "$GITHUB_REPOSITORY" --clobber
