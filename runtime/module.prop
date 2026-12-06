@@ -1,0 +1,7 @@
+id=growslop-runtime
+name=GrowSlop Runtime
+version=1.0
+versionCode=1
+author=pandorasboy
+description=Loads the existing libclassic562.so into the original Growtopia process through Zygisk.
+minMagisk=24300
