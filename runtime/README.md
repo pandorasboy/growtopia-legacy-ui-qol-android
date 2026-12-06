@@ -106,6 +106,6 @@ To disable the runtime loader, disable or remove **GrowSlop Runtime** in Magisk 
 
 ## Build contents and binary verification
 
-The public build workflow downloads `libclassic562.so` from this repository's standard [v1.0 release](https://github.com/pandorasboy/growtopia-legacy-ui-qol-android/releases/tag/v1.0), verifies it against the pinned SHA-256 digest, and packages it with the Zygisk loader. The separate [runtime-v1.0 release](https://github.com/pandorasboy/growtopia-legacy-ui-qol-android/releases/tag/runtime-v1.0) publishes both the complete module ZIP and the same `libclassic562.so` as a standalone asset, each with a SHA-256 checksum. The runtime release remains separate from the standard patcher `v1.0` release.
+The public build workflow downloads `libclassic562.so` from this repository's standard [v1.0 release](https://github.com/pandorasboy/growtopia-legacy-ui-qol-android/releases/tag/v1.0), verifies it against the pinned SHA-256 digest, and packages it with the Zygisk loader. The separate [runtime-v1.0 release](https://github.com/pandorasboy/growtopia-legacy-ui-qol-android/releases/tag/runtime-v1.0) publishes the complete module ZIP and the same `libclassic562.so` as a standalone asset. The runtime release remains separate from the standard patcher `v1.0` release.
 
 No Growtopia APK is downloaded or required by this workflow.
