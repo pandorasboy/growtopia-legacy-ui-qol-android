@@ -89,9 +89,7 @@ jobs:
           name: GrowSlop-Runtime-v1.0
           path: |
             build/GrowSlop-Runtime-v1.0.zip
-            build/GrowSlop-Runtime-v1.0.sha256
             build/input/libclassic562.so
-            build/libclassic562.so.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -105,15 +103,17 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "GrowSlop Runtime 1.0" \
-              --notes "Separate Magisk/Zygisk runtime release. Includes the complete module ZIP, its checksum, and the standalone libclassic562.so with its checksum. The standalone library is the same ARM64 binary as the public patcher v1.0 release. The module leaves the original Growtopia APK unchanged. See the repository README for Virtual Master and physical rooted-device instructions."
+              --notes "Separate Magisk/Zygisk runtime release. Includes the complete module ZIP and the standalone libclassic562.so. The standalone library is the same ARM64 binary as the public patcher v1.0 release. The module leaves the original Growtopia APK unchanged. See the repository README for Virtual Master and physical rooted-device instructions."
           fi
           gh release edit "$RUNTIME_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --title "GrowSlop Runtime 1.0" \
             --notes "Separate Magisk/Zygisk runtime release. Includes the complete module ZIP, its checksum, and the standalone libclassic562.so with its checksum. The standalone library is the same ARM64 binary as the public patcher v1.0 release. The module leaves the original Growtopia APK unchanged. See the repository README for Virtual Master and physical rooted-device instructions."
+          # Keep the public release assets in the same simple format as v1.0:
+          # only the installable package and the standalone shared library.
+          gh release delete-asset "$RUNTIME_TAG" GrowSlop-Runtime-v1.0.sha256 --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+          gh release delete-asset "$RUNTIME_TAG" libclassic562.so.sha256 --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
           gh release upload "$RUNTIME_TAG" \
             build/GrowSlop-Runtime-v1.0.zip \
-            build/GrowSlop-Runtime-v1.0.sha256 \
             build/input/libclassic562.so \
-            build/libclassic562.so.sha256 \
             --repo "$GITHUB_REPOSITORY" --clobber
